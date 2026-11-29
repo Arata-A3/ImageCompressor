@@ -1,0 +1,16 @@
+{
+  "name": "ImageCompressor",
+  "short_name": "画像圧縮",
+  "description": "画像を選ぶだけで、大きさや形式を変えてファイルサイズを小さくし、保存できるツール。",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0e14",
+  "theme_color": "#0c0e14",
+  "lang": "ja",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

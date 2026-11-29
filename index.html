@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="画像を選ぶだけで、大きさや形式を変えてファイルサイズを小さくし、保存できるツール。">
+    <meta name="theme-color" content="#0c0e14">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <title>ImageCompressor</title>
+    <link rel="stylesheet" href="css/style.css?v=1.0">
+</head>
+
+<body>
+    <div class="app">
+        <header class="top">
+            <h1><span data-icon="logo"></span>ImageCompressor</h1>
+            <p class="lead">画像はこの端末の中だけで処理します。どこにも送りません。</p>
+        </header>
+
+        <label class="drop" id="drop" tabindex="0">
+            <input type="file" id="fileInput" accept="image/*" multiple hidden>
+            <span class="drop-icon" data-icon="upload"></span>
+            <span class="drop-main">画像を選ぶ</span>
+            <span class="drop-sub">ここに画像をドロップ、または貼り付け（Ctrl+V）もできます。何枚でも選べます。</span>
+        </label>
+
+        <section class="settings" aria-label="設定">
+            <div class="row">
+                <span class="row-label">保存する形式</span>
+                <div class="seg" id="formatSeg" role="radiogroup" aria-label="保存する形式">
+                    <button type="button" data-value="original" role="radio">元のまま</button>
+                    <button type="button" data-value="image/jpeg" role="radio">JPEG</button>
+                    <button type="button" data-value="image/webp" role="radio">WebP</button>
+                    <button type="button" data-value="image/png" role="radio">PNG</button>
+                </div>
+                <p class="hint" id="formatHint"></p>
+            </div>
+
+            <div class="row">
+                <label class="check"><input type="checkbox" id="useMaxSide"> 長い辺の上限</label>
+                <div class="field">
+                    <input type="number" id="maxSide" min="16" max="20000" step="1" inputmode="numeric">
+                    <span class="unit">px</span>
+                    <div class="chips" id="sideChips">
+                        <button type="button" data-v="800">800</button>
+                        <button type="button" data-v="1280">1280</button>
+                        <button type="button" data-v="1920">1920</button>
+                        <button type="button" data-v="2560">2560</button>
+                    </div>
+                </div>
+                <p class="hint">これより大きい画像だけ、縦横の比を変えずに縮めます。</p>
+            </div>
+
+            <div class="row">
+                <label class="check"><input type="checkbox" id="useTarget"> 目標のファイルサイズ</label>
+                <div class="field">
+                    <input type="number" id="targetSize" min="1" step="any" inputmode="decimal">
+                    <select id="targetUnit" aria-label="単位">
+                        <option value="KB">KB</option>
+                        <option value="MB">MB</option>
+                    </select>
+                    <span class="unit">以下</span>
+                </div>
+                <p class="hint">収まるまで画質を下げ、それでも大きいときは画像を縮めます。PNG は画質を変えられないので縮めて合わせます。</p>
+            </div>
+        </section>
+
+        <section class="results" id="results" hidden>
+            <div class="summary">
+                <div class="summary-text" id="summary"></div>
+                <div class="summary-actions">
+                    <button type="button" class="btn primary" id="saveAll"><span data-icon="archive"></span>まとめて保存（ZIP）</button>
+                    <button type="button" class="btn" id="clearAll"><span data-icon="trash"></span>すべて消す</button>
+                </div>
+            </div>
+            <ul class="list" id="list"></ul>
+        </section>
+
+        <footer class="foot">
+            <span id="version" class="version">v1.0</span>
+        </footer>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="js/version-history.js?v=1.0"></script>
+    <script src="js/zip.js?v=1.0"></script>
+    <script src="js/app.js?v=1.0"></script>
+</body>
+
+</html>
