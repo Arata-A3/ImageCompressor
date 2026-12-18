@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.0';
+    const APP_VERSION = '1.1';
     const SETTINGS_KEY = 'imagecompressor-settings';
     const DEFAULT_QUALITY = 0.85; // 目標サイズを決めていないときの JPEG / WebP の画質
     const MAX_QUALITY = 0.95;

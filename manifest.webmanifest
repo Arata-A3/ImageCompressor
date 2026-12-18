@@ -1,5 +1,5 @@
 {
-  "name": "ImageCompressor",
+  "name": "画像圧縮",
   "short_name": "画像圧縮",
   "description": "画像を選ぶだけで、大きさや形式を変えてファイルサイズを小さくし、保存できるツール。",
   "start_url": "./",
