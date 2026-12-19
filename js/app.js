@@ -1,9 +1,8 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.1';
+    const APP_VERSION = '1.2';
     const SETTINGS_KEY = 'imagecompressor-settings';
-    const DEFAULT_QUALITY = 0.85; // 目標サイズを決めていないときの JPEG / WebP の画質
     const MAX_QUALITY = 0.95;
     const MIN_QUALITY = 0.3;
 
@@ -15,6 +14,8 @@
         archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
         trash: '<path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>',
         x: '<path d="M6 6l12 12M18 6L6 18"/>',
+        share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
+        compare: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/>',
         alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/>',
     };
     function icon(name) {
@@ -30,13 +31,16 @@
         drop: $('drop'), fileInput: $('fileInput'), formatSeg: $('formatSeg'), formatHint: $('formatHint'),
         useMaxSide: $('useMaxSide'), maxSide: $('maxSide'), sideChips: $('sideChips'),
         useTarget: $('useTarget'), targetSize: $('targetSize'), targetUnit: $('targetUnit'),
-        results: $('results'), list: $('list'), summary: $('summary'), saveAll: $('saveAll'), clearAll: $('clearAll'),
+        results: $('results'), list: $('list'), summary: $('summary'), saveAll: $('saveAll'), shareAll: $('shareAll'), clearAll: $('clearAll'),
+        quality: $('quality'), qualityValue: $('qualityValue'), qualityHint: $('qualityHint'),
+        compare: $('compare'), compareStage: $('compareStage'), compareBefore: $('compareBefore'), compareAfter: $('compareAfter'),
+        compareRange: $('compareRange'), compareTitle: $('compareTitle'), compareInfo: $('compareInfo'), compareClose: $('compareClose'),
         version: $('version'), toast: $('toast'),
     };
 
     // ---- 設定 ----
     const settings = Object.assign(
-        { format: 'original', useMaxSide: false, maxSide: 1920, useTarget: false, targetSize: 500, targetUnit: 'KB' },
+        { format: 'original', quality: 0.85, useMaxSide: false, maxSide: 1920, useTarget: false, targetSize: 500, targetUnit: 'KB' },
         loadSettings()
     );
     function loadSettings() {
@@ -80,6 +84,10 @@
         const v = Number(settings.targetSize);
         if (!(v > 0)) return 0;
         return Math.round(v * (settings.targetUnit === 'MB' ? 1024 * 1024 : 1024));
+    }
+    function quality() {
+        const v = Number(settings.quality);
+        return v >= MIN_QUALITY && v <= MAX_QUALITY ? v : 0.85;
     }
     function maxSide() {
         if (!settings.useMaxSide) return 0;
@@ -158,7 +166,7 @@
             let result;
             if (!target) {
                 const { w, h } = dims(scale);
-                result = { blob: await render(src, w, h, type, DEFAULT_QUALITY), w, h };
+                result = { blob: await render(src, w, h, type, quality()), w, h, quality: type === 'image/png' ? undefined : quality() };
             } else {
                 // 収まるまで画質を下げ、それでも大きければ縮める
                 for (let round = 0; round < 12; round++) {
@@ -193,7 +201,6 @@
     let items = [];
     let nextId = 1;
     let runToken = 0; // 設定を変えたら、前の処理の結果は捨てる
-    let busy = false;
 
     function addFiles(fileList) {
         const files = [...fileList].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name));
@@ -215,7 +222,9 @@
         li.className = 'item';
         li.dataset.id = item.id;
         li.innerHTML =
-            '<img class="thumb" alt="" loading="lazy">' +
+            '<button type="button" class="thumb-btn" aria-label="元の画像と見比べる" title="元の画像と見比べる">' +
+            '  <img class="thumb" alt="" loading="lazy"><span class="thumb-mark">' + icon('compare') + '</span>' +
+            '</button>' +
             '<div class="info">' +
             '  <div class="name"></div>' +
             '  <div class="sizes"><span class="before"></span><span class="arrow">→</span><span class="after"></span></div>' +
@@ -228,6 +237,7 @@
             '</div>';
         li.querySelector('.thumb').src = item.thumb;
         li.querySelector('.name').textContent = item.file.name;
+        li.querySelector('.thumb-btn').addEventListener('click', () => openCompare(item));
         li.querySelector('.save').addEventListener('click', () => saveOne(item));
         li.querySelector('.remove').addEventListener('click', () => removeItem(item));
         updateRow(item, li);
@@ -236,19 +246,32 @@
 
     function rowOf(item) { return els.list.querySelector('[data-id="' + item.id + '"]'); }
 
+    // 「1.2 MB」と、小さく添える「1920×1080」を入れる
+    function setSize(el, bytes, w, h) {
+        el.textContent = formatBytes(bytes);
+        if (w) {
+            const d = document.createElement('span');
+            d.className = 'dim';
+            d.textContent = w + '×' + h;
+            el.appendChild(d);
+        }
+    }
+
     function updateRow(item, li = rowOf(item)) {
         if (!li) return;
         const r = item.result;
-        const before = formatBytes(item.file.size) + (item.w ? '（' + item.w + '×' + item.h + '）' : '');
-        li.querySelector('.before').textContent = before;
+        setSize(li.querySelector('.before'), item.file.size, item.w, item.h);
         const after = li.querySelector('.after');
         const note = li.querySelector('.note');
         const badge = li.querySelector('.badge');
         const save = li.querySelector('.save');
+        const done = item.status === 'done';
         li.classList.toggle('is-busy', item.status === 'busy' || item.status === 'wait');
         li.classList.toggle('is-error', item.status === 'error');
-        save.disabled = item.status !== 'done';
+        save.disabled = !done;
+        li.querySelector('.thumb-btn').disabled = !done;
         badge.className = 'badge';
+        note.className = 'note';
         note.innerHTML = '';
         if (item.status === 'wait' || item.status === 'busy') {
             after.textContent = item.status === 'busy' ? '処理中…' : '待っています';
@@ -262,7 +285,7 @@
             note.querySelector('span').textContent = item.error;
             return;
         }
-        after.textContent = formatBytes(r.blob.size) + '（' + r.w + '×' + r.h + '）';
+        setSize(after, r.blob.size, r.w, r.h);
         const diff = 1 - r.blob.size / item.file.size;
         if (r.kept) {
             badge.textContent = '元のまま';
@@ -275,42 +298,53 @@
             badge.classList.add('bad');
         }
         const notes = [FORMAT_NAME[r.type]];
+        if (r.quality && !r.kept) notes.push('画質 ' + Math.round(r.quality * 100));
         if (r.kept) notes.push('元のファイルのほうが小さいので、そのまま使います');
         if (r.over) notes.push('目標のサイズまで小さくできませんでした');
         note.textContent = notes.join(' ・ ');
-        if (r.over) note.classList.add('warn'); else note.classList.remove('warn');
+        note.classList.toggle('warn', !!r.over);
     }
 
-    async function processQueue() {
-        if (busy) return;
-        busy = true;
-        const token = runToken;
-        try {
-            for (;;) {
-                if (token !== runToken) break;
-                const item = items.find((i) => i.status === 'wait');
-                if (!item) break;
-                item.status = 'busy';
-                updateRow(item);
-                try {
-                    const r = await compress(item.file);
-                    if (token !== runToken || !items.includes(item)) continue;
-                    item.result = r;
-                    item.status = 'done';
-                    item.w = r.ow;
-                    item.h = r.oh;
-                } catch (e) {
-                    if (token !== runToken) continue;
-                    item.status = 'error';
-                    item.error = 'この画像は読み込めませんでした（このブラウザが対応していない形式の可能性があります）';
-                }
-                updateRow(item);
-                updateSummary();
-            }
-        } finally {
-            busy = false;
+    // 何枚かを同時に処理する。大きな画像はメモリを多く使うので、多くても 4 枚まで
+    const CONCURRENCY = Math.min(4, Math.max(2, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
+    let running = 0;
+
+    function processQueue() {
+        while (running < CONCURRENCY) {
+            const item = items.find((i) => i.status === 'wait');
+            if (!item) break;
+            runItem(item);
         }
-        if (token !== runToken) processQueue();
+    }
+
+    async function runItem(item) {
+        running++;
+        const token = runToken;
+        item.status = 'busy';
+        updateRow(item);
+        updateSummary();
+        let r = null, failed = false;
+        try {
+            r = await compress(item.file);
+        } catch {
+            failed = true;
+        }
+        running--;
+        // 設定を変えた・外した・消したあとなら、この結果は捨てる
+        if (token === runToken && items.includes(item) && item.status === 'busy') {
+            if (failed) {
+                item.status = 'error';
+                item.error = 'この画像は読み込めませんでした。このブラウザが対応していない形式かもしれません';
+            } else {
+                item.result = r;
+                item.status = 'done';
+                item.w = r.ow;
+                item.h = r.oh;
+            }
+            updateRow(item);
+        }
+        updateSummary();
+        processQueue();
     }
 
     function reprocessAll() {
@@ -348,11 +382,13 @@
         if (done.length) {
             const pct = before ? Math.round((1 - after / before) * 100) : 0;
             text += '　合計 ' + formatBytes(before) + ' → <strong>' + formatBytes(after) + '</strong>'
-                + (pct >= 0 ? '（' + pct + '% 小さく）' : '（' + -pct + '% 大きく）');
+                + '　<span class="' + (pct >= 0 ? 'pct-good' : 'pct-bad') + '">' + Math.abs(pct) + '% ' + (pct >= 0 ? '小さく' : '大きく') + '</span>';
         }
         if (pending) text += '　<span class="muted">あと ' + pending + ' 枚 処理中</span>';
         els.summary.innerHTML = text;
-        els.saveAll.disabled = !done.length || pending > 0;
+        const ready = done.length > 0 && pending === 0;
+        els.saveAll.disabled = !ready;
+        els.shareAll.disabled = !ready;
     }
 
     // ---- 保存 ----
@@ -371,12 +407,10 @@
         download(item.result.blob, outName(item.file.name, item.result.type));
     }
 
-    async function saveAll() {
-        const done = items.filter((i) => i.status === 'done');
-        if (!done.length) return;
-        if (done.length === 1) { saveOne(done[0]); return; }
+    // 保存する名前を決める。重なったら「name (2).jpg」のように番号を付ける
+    function namedEntries(done) {
         const used = new Set();
-        const entries = done.map((i) => {
+        return done.map((i) => {
             let name = outName(i.file.name, i.result.type);
             if (used.has(name.toLowerCase())) {
                 const dot = name.lastIndexOf('.');
@@ -385,11 +419,17 @@
                 name = name.slice(0, dot) + ' (' + n + ')' + name.slice(dot);
             }
             used.add(name.toLowerCase());
-            return { name, blob: i.result.blob };
+            return { name, blob: i.result.blob, type: i.result.type };
         });
+    }
+
+    async function saveAll() {
+        const done = items.filter((i) => i.status === 'done');
+        if (!done.length) return;
+        if (done.length === 1) { saveOne(done[0]); return; }
         els.saveAll.disabled = true;
         try {
-            const zip = await Zip.build(entries);
+            const zip = await Zip.build(namedEntries(done));
             const d = new Date();
             const pad = (n) => String(n).padStart(2, '0');
             download(zip, 'images-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.zip');
@@ -400,13 +440,96 @@
         }
     }
 
+    // ---- 共有（スマホで写真アプリなどへ送る） ----
+    function canShareFiles() {
+        if (!navigator.share || !navigator.canShare) return false;
+        try {
+            return navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/png' })], 'x.png', { type: 'image/png' })] });
+        } catch { return false; }
+    }
+
+    async function shareAll() {
+        const done = items.filter((i) => i.status === 'done');
+        if (!done.length) return;
+        const files = namedEntries(done).map((e) => new File([e.blob], e.name, { type: e.type }));
+        if (!navigator.canShare({ files })) { toast('この端末では、この画像を共有できません'); return; }
+        try {
+            await navigator.share({ files });
+        } catch (e) {
+            if (e && e.name !== 'AbortError') toast('共有できませんでした');
+        }
+    }
+
+    // ---- 前後の見比べ ----
+    let compareUrls = [];
+    function openCompare(item) {
+        if (item.status !== 'done') return;
+        closeCompareUrls();
+        const before = URL.createObjectURL(item.file);
+        const after = item.result.kept ? before : URL.createObjectURL(item.result.blob);
+        compareUrls = [before, after];
+        els.compareBefore.src = before;
+        els.compareAfter.src = after;
+        els.compareTitle.textContent = item.file.name;
+        els.compareInfo.innerHTML = '';
+        const left = document.createElement('span');
+        left.textContent = '元 ' + formatBytes(item.file.size);
+        const right = document.createElement('span');
+        right.textContent = '圧縮後 ' + formatBytes(item.result.blob.size);
+        els.compareInfo.append(left, right);
+        // 枠を画像と同じ縦横比にして、境目の位置が画像の上の位置と合うようにする
+        const ratio = item.result.ow / item.result.oh;
+        els.compareStage.style.aspectRatio = String(ratio);
+        els.compareStage.style.width = 'min(100%, calc((94vh - 130px) * ' + ratio.toFixed(4) + '))';
+        setSplit(50);
+        els.compare.showModal();
+    }
+    function setSplit(v) {
+        els.compareRange.value = v;
+        els.compareStage.style.setProperty('--split', v + '%');
+    }
+    function closeCompareUrls() {
+        for (const u of new Set(compareUrls)) URL.revokeObjectURL(u);
+        compareUrls = [];
+    }
+    function bindCompare() {
+        els.compareRange.addEventListener('input', () => setSplit(els.compareRange.value));
+        // 画像の上を押したまま動かしても、境目を動かせる
+        const move = (e) => {
+            const r = els.compareStage.getBoundingClientRect();
+            setSplit(Math.round(Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100))));
+        };
+        els.compareStage.addEventListener('pointerdown', (e) => {
+            els.compareStage.setPointerCapture(e.pointerId);
+            move(e);
+        });
+        els.compareStage.addEventListener('pointermove', (e) => { if (els.compareStage.hasPointerCapture(e.pointerId)) move(e); });
+        els.compareClose.addEventListener('click', () => els.compare.close());
+        els.compare.addEventListener('click', (e) => { if (e.target === els.compare) els.compare.close(); });
+        els.compare.addEventListener('close', () => {
+            els.compareBefore.removeAttribute('src');
+            els.compareAfter.removeAttribute('src');
+            closeCompareUrls();
+        });
+    }
+
     // ---- 通知 ----
+    // 見比べの画面を開いていても手前に出るよう、出すたびにポップオーバーとして出し直す
     let toastTimer = 0;
     function toast(msg) {
-        els.toast.textContent = msg;
-        els.toast.classList.add('show');
+        const t = els.toast;
+        t.textContent = msg;
+        if (t.showPopover) {
+            try { t.hidePopover(); } catch { /* 出ていなかった */ }
+            t.showPopover();
+        } else if (els.compare.open) {
+            els.compare.appendChild(t);
+        } else if (t.parentNode !== document.body) {
+            document.body.appendChild(t);
+        }
+        t.classList.add('show');
         clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => els.toast.classList.remove('show'), 3000);
+        toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
     }
 
     // ---- 設定の画面 ----
@@ -417,12 +540,20 @@
             b.setAttribute('aria-checked', on);
         });
         const hints = {
-            original: '元と同じ形式で保存します（GIF などは ' + (webpSupported ? 'WebP' : 'PNG') + ' にします）。',
+            original: '元と同じ形式で保存します。GIF などは ' + (webpSupported ? 'WebP' : 'PNG') + ' にします。',
             'image/jpeg': '写真に向いています。透明な所は白になります。',
             'image/webp': webpSupported ? 'JPEG より小さくなりやすく、透明も残せます。' : 'このブラウザは WebP で保存できないので、JPEG で保存します。',
             'image/png': '画質は落ちませんが、写真だと大きくなりがちです。',
         };
         els.formatHint.textContent = hints[settings.format];
+        const q = quality();
+        els.quality.value = Math.round(q * 100);
+        els.qualityValue.textContent = Math.round(q * 100);
+        const pngOnly = settings.format === 'image/png';
+        els.quality.disabled = settings.useTarget || pngOnly;
+        els.qualityHint.textContent = pngOnly ? 'PNG は画質を変えられません。'
+            : settings.useTarget ? '目標のファイルサイズに収まる画質を、自動で決めます。'
+            : '下げるほど小さくなります。PNG で保存する画像には効きません。';
         els.useMaxSide.checked = settings.useMaxSide;
         els.maxSide.value = settings.maxSide;
         els.maxSide.disabled = !settings.useMaxSide;
@@ -451,6 +582,13 @@
             settings.format = b.dataset.value;
             changed(true);
         });
+        els.quality.addEventListener('input', () => {
+            settings.quality = Number(els.quality.value) / 100;
+            els.qualityValue.textContent = els.quality.value;
+            saveSettings();
+            clearTimeout(changeTimer);
+            changeTimer = setTimeout(reprocessAll, 400);
+        });
         els.useMaxSide.addEventListener('change', () => { settings.useMaxSide = els.useMaxSide.checked; changed(true); });
         els.maxSide.addEventListener('input', () => { settings.maxSide = els.maxSide.value; saveSettings(); clearTimeout(changeTimer); changeTimer = setTimeout(() => { renderSettings(); reprocessAll(); }, 600); });
         els.sideChips.addEventListener('click', (e) => {
@@ -472,11 +610,14 @@
         els.drop.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); els.fileInput.click(); }
         });
+        // ファイルを持ってきたときだけ反応する（ページの文字や画像のドラッグには反応しない）
+        const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
         let depth = 0;
-        window.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; els.drop.classList.add('over'); });
-        window.addEventListener('dragleave', () => { depth = Math.max(0, depth - 1); if (!depth) els.drop.classList.remove('over'); });
-        window.addEventListener('dragover', (e) => e.preventDefault());
+        window.addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; els.drop.classList.add('over'); });
+        window.addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) els.drop.classList.remove('over'); });
+        window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
         window.addEventListener('drop', (e) => {
+            if (!hasFiles(e)) return;
             e.preventDefault();
             depth = 0;
             els.drop.classList.remove('over');
@@ -491,6 +632,7 @@
             addFiles(files.map((f, i) => new File([f], 'paste-' + stamp + (files.length > 1 ? '-' + (i + 1) : '') + '.' + (EXT[f.type] || 'png'), { type: f.type })));
         });
         els.saveAll.addEventListener('click', saveAll);
+        els.shareAll.addEventListener('click', shareAll);
         els.clearAll.addEventListener('click', clearAll);
     }
 
@@ -502,6 +644,8 @@
         renderSettings();
         bindSettings();
         bindInput();
+        bindCompare();
+        els.shareAll.hidden = !(canShareFiles() && matchMedia('(pointer: coarse)').matches);
         if ('serviceWorker' in navigator && location.protocol === 'https:') {
             navigator.serviceWorker.register('sw.js').catch(() => { /* オフラインに対応できないだけ */ });
         }

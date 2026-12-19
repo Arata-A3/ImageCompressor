@@ -1,6 +1,6 @@
 // オフラインでも開けるようにするサービスワーカー。
 // 通信できるときは常に最新を取りに行き（ネットワーク優先）、できないときだけ保存したものを使う。
-const CACHE = 'imagecompressor-v2';
+const CACHE = 'imagecompressor-v3';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/zip.js', 'js/version-history.js', 'version.json', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

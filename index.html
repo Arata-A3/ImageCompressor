@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <title>画像圧縮</title>
-    <link rel="stylesheet" href="css/style.css?v=1.1">
+    <link rel="stylesheet" href="css/style.css?v=1.2">
 </head>
 
 <body>
@@ -24,7 +24,7 @@
             <input type="file" id="fileInput" accept="image/*" multiple hidden>
             <span class="drop-icon" data-icon="upload"></span>
             <span class="drop-main">画像を選ぶ</span>
-            <span class="drop-sub">ここに画像をドロップ、または貼り付け（Ctrl+V）もできます。何枚でも選べます。</span>
+            <span class="drop-sub">ここに画像をドロップ、または貼り付け (Ctrl+V) もできます。何枚でも選べます。</span>
         </label>
 
         <section class="settings" aria-label="設定">
@@ -37,6 +37,15 @@
                     <button type="button" data-value="image/png" role="radio">PNG</button>
                 </div>
                 <p class="hint" id="formatHint"></p>
+            </div>
+
+            <div class="row">
+                <label class="row-label" for="quality">画質</label>
+                <div class="field quality-field">
+                    <input type="range" id="quality" min="30" max="95" step="5">
+                    <output id="qualityValue" for="quality" class="quality-value"></output>
+                </div>
+                <p class="hint" id="qualityHint"></p>
             </div>
 
             <div class="row">
@@ -72,7 +81,8 @@
             <div class="summary">
                 <div class="summary-text" id="summary"></div>
                 <div class="summary-actions">
-                    <button type="button" class="btn primary" id="saveAll"><span data-icon="archive"></span>まとめて保存（ZIP）</button>
+                    <button type="button" class="btn primary" id="saveAll"><span data-icon="archive"></span>ZIP でまとめて保存</button>
+                    <button type="button" class="btn" id="shareAll" hidden><span data-icon="share"></span>共有</button>
                     <button type="button" class="btn" id="clearAll"><span data-icon="trash"></span>すべて消す</button>
                 </div>
             </div>
@@ -80,15 +90,30 @@
         </section>
 
         <footer class="foot">
-            <span id="version" class="version">v1.1</span>
+            <span id="version" class="version">v1.2</span>
         </footer>
     </div>
 
-    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog class="compare" id="compare" aria-labelledby="compareTitle">
+        <div class="compare-head">
+            <h2 id="compareTitle"></h2>
+            <button type="button" class="icon-btn" id="compareClose" aria-label="閉じる" title="閉じる"><span data-icon="x"></span></button>
+        </div>
+        <div class="compare-stage" id="compareStage">
+            <img id="compareBefore" alt="元の画像">
+            <img id="compareAfter" class="after-layer" alt="圧縮後の画像">
+            <div class="compare-line"></div>
+            <input type="range" id="compareRange" min="0" max="100" value="50" aria-label="境目の位置">
+        </div>
+        <div class="compare-info" id="compareInfo"></div>
+        <p class="hint compare-hint">左が元の画像、右が圧縮後です。境目を左右に動かして比べられます。</p>
+    </dialog>
 
-    <script src="js/version-history.js?v=1.1"></script>
-    <script src="js/zip.js?v=1.1"></script>
-    <script src="js/app.js?v=1.1"></script>
+    <div class="toast" id="toast" role="status" aria-live="polite" popover="manual"></div>
+
+    <script src="js/version-history.js?v=1.2"></script>
+    <script src="js/zip.js?v=1.2"></script>
+    <script src="js/app.js?v=1.2"></script>
 </body>
 
 </html>

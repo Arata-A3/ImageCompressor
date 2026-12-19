@@ -15,6 +15,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
     margin: 0;
@@ -69,6 +70,11 @@ button, input, select { font: inherit; color: inherit; }
 .field input[type=number] { width: 110px; }
 .field input:disabled, .field select:disabled { opacity: .45; }
 .unit { color: var(--muted); font-size: 14px; }
+.quality-field { gap: 14px; }
+.quality-field input[type=range] { flex: 1; max-width: 360px; accent-color: var(--accent); height: 28px; margin: 0; }
+.quality-field input:disabled { opacity: .4; }
+.quality-value { min-width: 2.2em; font-weight: 700; font-variant-numeric: tabular-nums; }
+.quality-field:has(input:disabled) .quality-value { color: var(--muted); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-left: 4px; }
 .chips button {
     border: 1px solid var(--line); background: var(--panel2); border-radius: 999px; padding: 4px 11px; font-size: 13px; cursor: pointer; color: var(--muted);
@@ -86,6 +92,8 @@ button, input, select { font: inherit; color: inherit; }
 }
 .summary-text { font-size: 14px; }
 .summary-text strong { color: var(--good); }
+.pct-good { color: var(--good); font-weight: 600; }
+.pct-bad { color: var(--bad); font-weight: 600; }
 .muted { color: var(--muted); }
 .summary-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
@@ -103,11 +111,22 @@ button, input, select { font: inherit; color: inherit; }
     display: grid; grid-template-columns: 64px 1fr auto auto; align-items: center; gap: 12px;
     padding: 10px 12px; background: var(--panel); border-radius: 12px;
 }
-.thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--panel2); }
+.thumb-btn { position: relative; padding: 0; border: none; background: none; border-radius: 8px; cursor: zoom-in; display: block; }
+.thumb-btn:disabled { cursor: default; }
+.thumb { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; background: var(--panel2); display: block; }
+.thumb-mark {
+    position: absolute; right: 3px; bottom: 3px; width: 22px; height: 22px; display: grid; place-items: center;
+    border-radius: 6px; background: rgba(12, 14, 20, .75); color: #fff; opacity: 0; transition: opacity .15s;
+}
+.thumb-mark .icon { width: 14px; height: 14px; vertical-align: 0; }
+.thumb-btn:not(:disabled):hover .thumb-mark, .thumb-btn:focus-visible .thumb-mark { opacity: 1; }
+.thumb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: none) { .thumb-btn:not(:disabled) .thumb-mark { opacity: 1; } }
 .info { min-width: 0; }
 .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sizes { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 0 6px; }
 .after { color: var(--text); }
+.dim { margin-left: 6px; font-size: 12px; color: var(--muted); }
 .is-busy .after { color: var(--muted); }
 .note { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; }
 .note.warn { color: var(--warn); }
@@ -128,7 +147,8 @@ button, input, select { font: inherit; color: inherit; }
 
 @media (max-width: 560px) {
     .item { grid-template-columns: 52px 1fr auto; grid-template-areas: "t i b" "t a a"; gap: 6px 10px; }
-    .thumb { width: 52px; height: 52px; grid-area: t; align-self: start; }
+    .thumb-btn { grid-area: t; align-self: start; }
+    .thumb { width: 52px; height: 52px; }
     .info { grid-area: i; }
     .badge { grid-area: b; align-self: start; }
     .actions { grid-area: a; justify-content: flex-end; }
@@ -140,8 +160,40 @@ button, input, select { font: inherit; color: inherit; }
 .version:hover { color: var(--text); background: var(--panel); }
 
 .toast {
-    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    position: fixed; inset: auto; margin: 0; border: none; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
     background: #2a3142; color: var(--text); padding: 10px 16px; border-radius: 10px; font-size: 14px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, .4); transition: opacity .2s, transform .2s; max-width: 90vw;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.compare .toast { position: absolute; }
+
+/* 前後の見比べ */
+.compare {
+    width: min(96vw, 960px); max-height: 94vh; padding: 0; border: none; border-radius: 16px;
+    background: var(--panel); color: var(--text); box-shadow: 0 12px 44px rgba(0, 0, 0, .5); overflow: hidden;
+}
+.compare[open] { display: flex; flex-direction: column; }
+.compare::backdrop { background: rgba(0, 0, 0, .7); }
+.compare-head { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 16px; }
+.compare-head h2 { margin: 0; font-size: 15px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.compare-stage {
+    --split: 50%;
+    position: relative; margin: 0 auto; max-width: 100%; max-height: calc(94vh - 130px); overflow: hidden;
+    background: repeating-conic-gradient(#2a2f3c 0 25%, #20242f 0 50%) 0 0 / 20px 20px;
+    touch-action: none; cursor: ew-resize; user-select: none;
+}
+.compare-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; -webkit-user-drag: none; }
+.compare-stage .after-layer { clip-path: inset(0 0 0 var(--split)); }
+.compare-line {
+    position: absolute; top: 0; bottom: 0; left: var(--split); width: 2px; margin-left: -1px; background: #fff;
+    box-shadow: 0 0 6px rgba(0, 0, 0, .6); pointer-events: none;
+}
+.compare-line::after {
+    content: ""; position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px;
+    border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .5);
+}
+/* キーボードで動かすためのもの。指やマウスでは枠そのものを動かす */
+.compare-stage input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.compare-stage:has(input:focus-visible) .compare-line::after { outline: 3px solid var(--accent); }
+.compare-info { display: flex; justify-content: space-between; gap: 10px; padding: 10px 16px 0; font-size: 13px; font-weight: 600; }
+.compare-hint { padding: 0 16px 14px; }
