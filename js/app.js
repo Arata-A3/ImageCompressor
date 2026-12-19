@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    const APP_VERSION = '1.2';
+    const APP_VERSION = '1.3';
     const SETTINGS_KEY = 'imagecompressor-settings';
     const MAX_QUALITY = 0.95;
     const MIN_QUALITY = 0.3;
